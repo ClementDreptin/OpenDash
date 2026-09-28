@@ -15,6 +15,7 @@
 #include "../UI/Renderer.h"
 #include "../UI/Theme.h"
 #include "../Utils/AsyncFileOperation.h"
+#include "../Utils/Files.h"
 #include "../Utils/ScopeGuard.h"
 #include "DeviceExplorer.h"
 #include "DeviceWatcher.h"
@@ -38,7 +39,7 @@ DeviceExplorer::DeviceExplorer(const DeviceInfo &deviceInfo)
     // is inserted or removed because opening the disc tray while the app is running shuts
     // down the app. If we want to use the DVD, it needs to be in the disc tray before the
     // app starts, so only checking for it's presence on init is fine.
-    m_IsDvdAvailable = IsDvdAvailable();
+    m_IsDvdAvailable = Files::IsDvdAvailable();
 
     // Get the available space on the device.
     XexUtils::Fs::Path rootPath = m_DeviceInfo.Name + '\\';
@@ -754,23 +755,6 @@ void DeviceExplorer::Clipboard::Clear()
 {
     s_Clipboard.Action = ClipboardAction_None;
     s_Clipboard.Path = "";
-}
-
-bool DeviceExplorer::IsDvdAvailable()
-{
-    // The DeviceWatcher will create a "dvd:" symlink if a DVD is in the disc tray, so
-    // we just check if this symlink exists.
-
-    STRING linkName = {};
-    OBJECT_ATTRIBUTES linkAttributes = {};
-    RtlInitAnsiString(&linkName, "\\??\\dvd:");
-    InitializeObjectAttributes(&linkAttributes, &linkName, OBJ_CASE_INSENSITIVE, nullptr);
-
-    HANDLE handle = INVALID_HANDLE_VALUE;
-    NTSTATUS status = NtOpenSymbolicLinkObject(&handle, &linkAttributes);
-    NtClose(handle);
-
-    return NT_SUCCESS(status);
 }
 
 std::string DeviceExplorer::FormatBytesAsFileSize(uint64_t bytes, size_t decimalPlaces)

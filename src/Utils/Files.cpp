@@ -32,4 +32,21 @@ bool IsDirectory(const XexUtils::Fs::Path &path)
     return (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
 }
 
+bool IsDvdAvailable()
+{
+    // The DeviceWatcher will create a "dvd:" symlink if a DVD is in the disc tray, so
+    // we just check if this symlink exists.
+
+    STRING linkName = {};
+    OBJECT_ATTRIBUTES linkAttributes = {};
+    RtlInitAnsiString(&linkName, "\\??\\dvd:");
+    InitializeObjectAttributes(&linkAttributes, &linkName, OBJ_CASE_INSENSITIVE, nullptr);
+
+    HANDLE handle = INVALID_HANDLE_VALUE;
+    NTSTATUS status = NtOpenSymbolicLinkObject(&handle, &linkAttributes);
+    NtClose(handle);
+
+    return NT_SUCCESS(status);
+}
+
 }

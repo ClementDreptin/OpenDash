@@ -100,8 +100,6 @@ private:
 
     static Clipboard s_Clipboard;
 
-    static bool IsDvdAvailable();
-
     static std::string FormatBytesAsFileSize(uint64_t bytes, size_t decimalPlaces = 2);
 
     static std::string TimeToString(time_t time);
