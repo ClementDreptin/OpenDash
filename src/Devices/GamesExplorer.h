@@ -26,7 +26,7 @@ private:
         XexUtils::Fs::Path DirPath;
         std::string Name;
         uint32_t TitleId;
-        XexUtils::Optional<Texture> IconTexture;
+        Texture IconTexture;
         XexUtils::Optional<Texture> BackgroundTexture;
     };
 

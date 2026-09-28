@@ -124,12 +124,9 @@ void GamesExplorer::RenderGameList()
         // the next thing we push is at the beginning of the selectable.
         ImGui::SetCursorPos(cursorPos);
 
-        // Add the icon if it's available.
-        if (game.IconTexture)
-        {
-            ImGui::Image(game.IconTexture->GetHandle(), s_IconSize);
-            ImGui::SameLine();
-        }
+        // Add the icon.
+        ImGui::Image(game.IconTexture.GetHandle(), s_IconSize);
+        ImGui::SameLine();
 
         // Vertically align the text with the middle of the icon.
         ImGui::SetCursorPosY(cursorPos.y + (s_IconSize.y - ImGui::GetTextLineHeight()) * 0.5f);
@@ -245,7 +242,7 @@ void GamesExplorer::EnrichGameFromNxeart(Game &game)
 }
 
 GamesExplorer::Game::Game()
-    : TitleId(0)
+    : TitleId(0), IconTexture("game:\\assets\\images\\xex.png")
 {
 }
 
