@@ -7,6 +7,7 @@
 #include "../Core/Exceptions.h"
 #include "../Core/Scene.h"
 #include "../UI/Renderer.h"
+#include "../Utils/Files.h"
 #include "GamesExplorer.h"
 
 // NOTE:
@@ -114,8 +115,10 @@ void GamesExplorer::RenderGameList()
         // Create a selectable with an invisible text. It's invisible because it
         // starts with "##".
         std::string label = "##" + game.Name;
+        ImGui::PushID(i);
         if (ImGui::Selectable(label.c_str(), m_SelectedGameIndex == i, 0, ImVec2(0.0f, s_IconSize.y)))
             XLaunchNewImage((game.DirPath / "default.xex").c_str(), 0);
+        ImGui::PopID();
 
         if (ImGui::IsItemFocused())
             m_SelectedGameIndex = i;
@@ -163,7 +166,7 @@ void GamesExplorer::EnrichGameFromNxeart(Game &game)
 
     // Check if the game ships with an nxeart file (all official games should).
     XexUtils::Fs::Path nxeartPath = game.DirPath / "nxeart";
-    bool hasNxeart = GetFileAttributes(nxeartPath.c_str()) == FILE_ATTRIBUTE_NORMAL;
+    bool hasNxeart = Files::IsRegularFile(nxeartPath.c_str());
     if (!hasNxeart)
     {
         DebugPrint(
@@ -192,7 +195,7 @@ void GamesExplorer::EnrichGameFromNxeart(Game &game)
 
     // Make sure nxeslot.jpg is present.
     XexUtils::Fs::Path nxeSlotPath = titleIdAsHexString + ":\\nxeslot.jpg";
-    bool hasNxeSlot = GetFileAttributes(nxeSlotPath.c_str()) == FILE_ATTRIBUTE_NORMAL;
+    bool hasNxeSlot = Files::IsRegularFile(nxeSlotPath.c_str());
     if (!hasNxeSlot)
     {
         DebugPrint(
@@ -217,7 +220,7 @@ void GamesExplorer::EnrichGameFromNxeart(Game &game)
 
     // Make sure nxebg.jpg is present.
     XexUtils::Fs::Path nxeBgPath = titleIdAsHexString + ":\\nxebg.jpg";
-    bool hasNxeBg = GetFileAttributes(nxeBgPath.c_str()) == FILE_ATTRIBUTE_NORMAL;
+    bool hasNxeBg = Files::IsRegularFile(nxeBgPath.c_str());
     if (!hasNxeBg)
     {
         DebugPrint(
@@ -250,9 +253,8 @@ DWORD WINAPI GamesExplorer::ScanGamesThreadProc(void *pArgs)
 {
     GamesExplorer *This = static_cast<GamesExplorer *>(pArgs);
 
-    // List the files in hdd:\Games.
-    XexUtils::Fs::Path baseDir = "hdd:\\Games";
-    auto files = XexUtils::Fs::ReadDirectory(baseDir);
+    // List the files.
+    auto files = CreateFileList();
     if (!files)
     {
         EnterCriticalSection(&This->m_GamesLock);
@@ -272,19 +274,16 @@ DWORD WINAPI GamesExplorer::ScanGamesThreadProc(void *pArgs)
         if (!(file.Attributes & FILE_ATTRIBUTE_DIRECTORY))
             continue;
 
-        XexUtils::Fs::Path filename = file.FullPath.Filename();
-
         // ...that contain a file named default.xex.
-        XexUtils::Fs::Path gameDirPath = baseDir / filename;
-        XexUtils::Fs::Path defaultXexPath = gameDirPath / "default.xex";
-        bool hasDefaultXex = GetFileAttributes(defaultXexPath.c_str()) == FILE_ATTRIBUTE_NORMAL;
+        XexUtils::Fs::Path defaultXexPath = file.FullPath / "default.xex";
+        bool hasDefaultXex = Files::IsRegularFile(defaultXexPath.c_str());
         if (!hasDefaultXex)
             continue;
 
         // Create the Game object.
         Game game;
-        game.DirPath = gameDirPath;
-        game.Name = filename.String();
+        game.DirPath = file.FullPath;
+        game.Name = file.FullPath.Filename().String();
         This->EnrichGameFromNxeart(game);
 
         // Push the Game object into the vector.
@@ -298,4 +297,29 @@ DWORD WINAPI GamesExplorer::ScanGamesThreadProc(void *pArgs)
     LeaveCriticalSection(&This->m_GamesLock);
 
     return 0;
+}
+
+XexUtils::Optional<std::vector<XexUtils::Fs::File>> GamesExplorer::CreateFileList()
+{
+    // List the files in hdd:\Games.
+    auto hddFiles = XexUtils::Fs::ReadDirectory("hdd:\\Games");
+
+    // List the files in usb:\Games.
+    auto usbFiles = XexUtils::Fs::ReadDirectory("usb:\\Games");
+
+    // If there are no games in the hard drive, fallback to the USB.
+    if (!hddFiles)
+        return usbFiles;
+
+    // If there are no games in the USB, fallback to the hard drive.
+    if (!usbFiles)
+        return hddFiles;
+
+    // If both the hard drive and the USB contain games, concatenate the 2 lists of files.
+    std::vector<XexUtils::Fs::File> files;
+    files.reserve(hddFiles->size() + usbFiles->size());
+    files.insert(files.end(), hddFiles->begin(), hddFiles->end());
+    files.insert(files.end(), usbFiles->begin(), usbFiles->end());
+
+    return files;
 }

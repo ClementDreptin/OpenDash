@@ -47,4 +47,6 @@ private:
     static const ImVec2 s_BackgroundSize;
 
     static DWORD WINAPI ScanGamesThreadProc(void *pArgs);
+
+    static XexUtils::Optional<std::vector<XexUtils::Fs::File>> CreateFileList();
 };

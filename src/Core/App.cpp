@@ -13,6 +13,7 @@
 #include "../System/PluginManager.h"
 #include "../System/SystemInfo.h"
 #include "../UI/Renderer.h"
+#include "../Utils/Files.h"
 #include "App.h"
 #include "Event.h"
 #include "Exceptions.h"
@@ -24,15 +25,11 @@ App::App()
     m_DeviceWatcher.SetEventCallback(propagateEvent);
     m_InputWatcher.SetEventCallback(propagateEvent);
 
-    // Add the GamesExplorer if the hdd:\Games directory is present.
-    bool hasHdd = (XboxHardwareInfo->Flags & XBOX_HARDWARE_FLAG_HDD) != 0;
-    if (hasHdd)
-    {
-        uint32_t gamesDirAttributes = GetFileAttributes("hdd:\\Games");
-        bool hasGamesDir = gamesDirAttributes != 0xFFFFFFFF && (gamesDirAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-        if (hasGamesDir)
-            AddScene(SceneFactoryEntry("Games", SceneGroup_Games, []() -> Scene * { return new GamesExplorer(); }));
-    }
+    // Add the GamesExplorer if at least one of the game directories is present.
+    bool hasHddGamesDir = Files::IsDirectory("hdd:\\Games");
+    bool hasUsbGamesDir = Files::IsDirectory("usb:\\Games");
+    if (hasHddGamesDir || hasUsbGamesDir)
+        AddScene(SceneFactoryEntry("Games", SceneGroup_Games, []() -> Scene * { return new GamesExplorer(); }));
 
     // Go through all the available devices and add a DeviceExplorer for each.
     const auto &devices = m_DeviceWatcher.GetDevices();
@@ -45,14 +42,11 @@ App::App()
             }));
     }
 
-    // Add the PluginManager if the hdd:\Plugins directory is present.
-    if (hasHdd)
-    {
-        uint32_t pluginsDirAttributes = GetFileAttributes("hdd:\\Plugins");
-        bool hasPluginsDir = pluginsDirAttributes != 0xFFFFFFFF && (pluginsDirAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-        if (hasPluginsDir)
-            AddScene(SceneFactoryEntry("Plugins", SceneGroup_System, []() -> Scene * { return new PluginManager(); }));
-    }
+    // Add the PluginManager if at least one of the plugin directories is present.
+    bool hasHddPluginsDir = Files::IsDirectory("hdd:\\Plugins");
+    bool hasUsbPluginsDir = Files::IsDirectory("usb:\\Plugins");
+    if (hasHddPluginsDir || hasUsbPluginsDir)
+        AddScene(SceneFactoryEntry("Plugins", SceneGroup_System, []() -> Scene * { return new PluginManager(); }));
 
     // Add the SystemInfo.
     AddScene(SceneFactoryEntry("System Info", SceneGroup_System, []() -> Scene * { return new SystemInfo(); }));

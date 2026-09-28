@@ -6,6 +6,7 @@
 #include <xtl.h>
 
 #include "../Core/Exceptions.h"
+#include "../Utils/Files.h"
 #include "AsyncFileOperation.h"
 
 static const size_t s_TansferBufferSize = 4 * 1024 * 1024; // 4 MB
@@ -283,8 +284,7 @@ DWORD WINAPI AsyncFileOperation::CopyHandler(void *pArgs)
     AsyncFileOperation *This = static_cast<AsyncFileOperation *>(pArgs);
 
     // Check if the source file is a directory.
-    FILE_ATTRIBUTE sourceFileAttributes = GetFileAttributes(This->m_Source.c_str());
-    bool sourceIsDir = sourceFileAttributes != 0xFFFFFFFF && (sourceFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+    bool sourceIsDir = Files::IsDirectory(This->m_Source.c_str());
 
     try
     {
@@ -323,8 +323,7 @@ DWORD WINAPI AsyncFileOperation::MoveHandler(void *pArgs)
 
     // MoveFileEx from Win32 won't move directories across devices, even if the
     // MOVEFILE_COPY_ALLOWED flag is passed, so a manual move of each file is required.
-    FILE_ATTRIBUTE sourceFileAttributes = GetFileAttributes(This->m_Source.c_str());
-    bool sourceIsDir = sourceFileAttributes != 0xFFFFFFFF && (sourceFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+    bool sourceIsDir = Files::IsDirectory(This->m_Source.c_str());
     bool destinationIsOnDifferentDevice = This->m_Source.Drive() != This->m_Destination.Drive();
 
     try
