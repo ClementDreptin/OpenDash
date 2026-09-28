@@ -131,10 +131,11 @@ void DeviceExplorer::RenderFileList()
         const auto &file = m_Files[i];
 
         // Get the appropriate texture based on the file type.
+        XexUtils::Fs::Path extension = file.FullPath.Extension();
         bool isDir = (file.Attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-        bool isXex = file.FullPath.Extension() == ".xex";
-        const Texture &texture = isDir ? m_DirectoryTexture : isXex ? m_XexTexture
-                                                                    : m_FileTexture;
+        bool isExecutable = extension == ".xex" || extension == ".exe";
+        const Texture &texture = isDir ? m_DirectoryTexture : isExecutable ? m_XexTexture
+                                                                           : m_FileTexture;
 
         // Save the cursor position before creating the selectable.
         ImVec2 cursorPos = ImGui::GetCursorPos();
@@ -157,7 +158,7 @@ void DeviceExplorer::RenderFileList()
         {
             if (isDir)
                 changeDirectoryRequested = true;
-            else if (isXex)
+            else if (isExecutable)
                 XLaunchNewImage(file.FullPath.c_str(), 0);
         }
 
@@ -412,15 +413,23 @@ void DeviceExplorer::RenderActionBar()
     });
 
     bool hasSelection = !m_Files.empty() && m_SelectedFileIndex < m_Files.size();
-    bool isDir = hasSelection && (m_Files[m_SelectedFileIndex].Attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-    bool isXex = hasSelection && m_Files[m_SelectedFileIndex].FullPath.Extension() == ".xex";
+    bool isDir = false;
+    bool isExecutable = false;
+    if (hasSelection)
+    {
+        const auto &file = m_Files[m_SelectedFileIndex];
+        XexUtils::Fs::Path extension = file.FullPath.Extension();
+
+        isDir = (file.Attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+        isExecutable = extension == ".xex" || extension == ".exe";
+    }
 
     // Build the list of contextual hints based on the currently selected file.
     std::vector<std::pair<const char *, const char *>> hints;
 
     if (isDir)
         hints.emplace_back(std::make_pair(CHAR_BUTTON_A, "Open"));
-    else if (isXex)
+    else if (isExecutable)
         hints.emplace_back(std::make_pair(CHAR_BUTTON_A, "Launch"));
 
     if (!m_CurrentDir.IsRoot())
