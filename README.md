@@ -8,9 +8,9 @@ OpenDash is a custom dashboard for the Xbox 360 that aims to be simple and intui
 | --------------------------------------- | ----------------------------------- |
 | ![Games tab](./resources/games-tab.jpg) | ![HDD tab](./resources/hdd-tab.jpg) |
 
-- A games discovery similar to XeXMenu. It looks for games installed in `hdd:\Games`.
+- A games discovery similar to XeXMenu. It looks for games installed in `hdd:\Games` and `usb:\Games`. If both directories exists, both lists of games are merged into one.
 - A file explorer for each storage device. The hard drive, the first USB and the DVD are currently supported, with the DVD being a read-only device.
-- A plugin manager. It looks for plugins located in `hdd:\Plugins`.
+- A plugin manager. It looks for plugins located in `hdd:\Plugins` and `usb:\Plugins`. If both directories exists, both lists of plugins are merged into one.
 - A tab with information about the system like the IP address and the temperatures of various hardware components.
 
 ## Download

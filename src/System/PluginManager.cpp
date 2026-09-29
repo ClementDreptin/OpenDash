@@ -7,12 +7,13 @@
 #include "../Core/Exceptions.h"
 #include "../Core/Scene.h"
 #include "../UI/Theme.h"
+#include "../Utils/Files.h"
 #include "PluginManager.h"
 
 PluginManager::PluginManager()
 {
     // List the XEX files from the plugins directory.
-    auto files = XexUtils::Fs::ReadDirectory("hdd:\\Plugins", "*.xex");
+    auto files = CreateFileList();
     if (!files)
         return;
 
@@ -80,7 +81,7 @@ void PluginManager::RenderPluginList()
 
     // Render a checkbox for each plugin.
     for (size_t i = 0; i < m_Plugins.size(); i++)
-        ImGui::Checkbox(m_Plugins[i].Name.c_str(), &m_Plugins[i].NewLoadState);
+        ImGui::Checkbox(m_Plugins[i].Path.c_str(), &m_Plugins[i].NewLoadState);
 
     ImGui::NewLine();
 
@@ -112,7 +113,7 @@ void PluginManager::LoadPlugins()
             continue;
 
         // Load the plugin.
-        NTSTATUS status = LoadImage(plugin.Path.c_str());
+        NTSTATUS status = LoadImage(plugin.Path);
         if (!NT_SUCCESS(status))
         {
             LogError(
@@ -167,13 +168,15 @@ void PluginManager::UnloadPlugins()
     }
 }
 
-NTSTATUS PluginManager::LoadImage(const char *imageName)
+NTSTATUS PluginManager::LoadImage(const XexUtils::Fs::Path &imagePath)
 {
+    XexUtils::Fs::Path imagePathAsNtPath = Files::DosPathToNtPath(imagePath);
+
     // Start a system thread to load the plugin, plugins are almost always system DLLs and
     // those can only be loaded from system threads.
     HANDLE threadHandle = XexUtils::ThreadEx(
         LoadImageThreadProc,
-        static_cast<void *>(const_cast<char *>(imageName)),
+        static_cast<void *>(const_cast<char *>(imagePathAsNtPath.c_str())),
         EXCREATETHREAD_FLAG_SYSTEM | EXCREATETHREAD_FLAG_CORE4
     );
     WaitForSingleObject(threadHandle, INFINITE);
@@ -240,4 +243,29 @@ DWORD WINAPI PluginManager::UnloadImageThreadProc(void *pArgs)
     pDataTable->LoadCount = 1;
 
     return XexUnloadImage(handle);
+}
+
+XexUtils::Optional<std::vector<XexUtils::Fs::File>> PluginManager::CreateFileList()
+{
+    // List the files in hdd:\Plugins.
+    auto hddFiles = XexUtils::Fs::ReadDirectory("hdd:\\Plugins", "*.xex");
+
+    // List the files in usb0:\Plugins.
+    auto usbFiles = XexUtils::Fs::ReadDirectory("usb:\\Plugins", "*.xex");
+
+    // If there are no plugins in the hard drive, fallback to the USB.
+    if (!hddFiles)
+        return usbFiles;
+
+    // If there are no plugins in the USB, fallback to the hard drive.
+    if (!usbFiles)
+        return hddFiles;
+
+    // If both the hard drive and the USB contain plugins, concatenate the 2 lists of files.
+    std::vector<XexUtils::Fs::File> files;
+    files.reserve(hddFiles->size() + usbFiles->size());
+    files.insert(files.end(), hddFiles->begin(), hddFiles->end());
+    files.insert(files.end(), usbFiles->begin(), usbFiles->end());
+
+    return files;
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <XexUtils.h>
 #include <string>
 #include <vector>
 #include <xtl.h>
@@ -41,7 +42,7 @@ private:
 
     void UnloadPlugins();
 
-    NTSTATUS LoadImage(const char *imageName);
+    NTSTATUS LoadImage(const XexUtils::Fs::Path &imagePath);
 
     NTSTATUS UnloadImage(HANDLE handle);
 
@@ -55,4 +56,6 @@ private:
     static DWORD WINAPI LoadImageThreadProc(void *pArgs);
 
     static DWORD WINAPI UnloadImageThreadProc(void *pArgs);
+
+    static XexUtils::Optional<std::vector<XexUtils::Fs::File>> CreateFileList();
 };

@@ -1,5 +1,6 @@
 #include <XexUtils.h>
 
+#include "../Core/Exceptions.h"
 #include "Files.h"
 
 namespace Files
@@ -47,6 +48,54 @@ bool IsDvdAvailable()
     NtClose(handle);
 
     return NT_SUCCESS(status);
+}
+
+XexUtils::Fs::Path ResolveSymlink(const XexUtils::Fs::Path &link)
+{
+    // If the symlink is "hdd:", its full name is "\??\hdd:".
+    XexUtils::Fs::Path fullLink = "\\??" / link;
+
+    // Create the link attributes.
+    STRING linkName = {};
+    OBJECT_ATTRIBUTES linkAttributes = {};
+    RtlInitAnsiString(&linkName, fullLink.c_str());
+    InitializeObjectAttributes(&linkAttributes, &linkName, OBJ_CASE_INSENSITIVE, nullptr);
+
+    // Open the symlink.
+    HANDLE handle = INVALID_HANDLE_VALUE;
+    NTSTATUS status = NtOpenSymbolicLinkObject(&handle, &linkAttributes);
+    if (!NT_SUCCESS(status))
+    {
+        NtClose(handle);
+        throw Exception("[Files]: Couldn't open symlink %s: %X.", fullLink.c_str(), status);
+    }
+
+    // Get the symlink's target.
+    STRING targetName = {};
+    char targetPath[MAX_PATH] = {};
+    targetName.Buffer = targetPath;
+    targetName.Length = 0;
+    targetName.MaxLength = sizeof(targetPath);
+    status = NtQuerySymbolicLinkObject(handle, &targetName, nullptr);
+    if (!NT_SUCCESS(status))
+    {
+        NtClose(handle);
+        throw Exception("[Files]: Couldn't query symlink %s: %X.", fullLink.c_str(), status);
+    }
+
+    NtClose(handle);
+
+    return targetPath;
+}
+
+XexUtils::Fs::Path DosPathToNtPath(const XexUtils::Fs::Path &dosPath)
+{
+    XexUtils::Fs::Path drive = dosPath.Drive();
+    XASSERT(drive.IsEmpty() == false);
+
+    XexUtils::Fs::Path deviceRoot = ResolveSymlink(drive);
+
+    return deviceRoot / dosPath.RelativePath();
 }
 
 }
